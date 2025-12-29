@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibe Coding :: Focus Flow</title>
+    <style>
+        /* --- 基礎設定 --- */
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #080808;
+            font-family: 'Courier New', Courier, monospace;
+            color: #fff;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        /* --- 番茄鐘 UI (懸浮毛玻璃) --- */
+        .timer-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            
+            /* Glassmorphism 效果 */
+            background: rgba(20, 20, 20, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            
+            padding: 40px 60px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: all 0.5s ease;
+        }
+
+        .status-label {
+            font-size: 1rem;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            opacity: 0.7;
+            margin-bottom: 10px;
+        }
+
+        .time-display {
+            font-size: 5rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+            margin: 10px 0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        button {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 10px 25px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #fff;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- 進度條 (底部細線) --- */
+        .progress-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 4px;
+            width: 0%; /* JS 控制 */
+            background: linear-gradient(90deg, #00f2ff, #00c3ff);
+            transition: width 1s linear, background 0.5s ease;
+        }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="timer-container" id="glass-panel">
+        <div class="status-label" id="mode-label">FOCUS // 專注</div>
+        <div class="time-display" id="timer">25:00</div>
+        
+        <div class="controls">
+            <button onclick="toggleTimer()" id="toggle-btn">START</button>
+            <button onclick="resetTimer()">RESET</button>
+            <button onclick="switchMode()">SKIP</button>
+        </div>
+
+        <div class="progress-bar" id="progress"></div>
+    </div>
+
+    <script>
+        // --- 1. NEON ZEN 粒子系統邏輯 ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+        
+        // 視覺參數 - 會隨番茄鐘狀態改變
+        let targetHue = 180; // 目標色相 (180=Cyan, 320=Pink)
+        let currentHue = 180; // 當前色相 (用於平滑過渡)
+        let particleSpeedMult = 1.0; // 速度倍率
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = (Math.random() - 0.5) * 1.5;
+                this.size = Math.random() * 2 + 0.5;
+                this.life = Math.random() * 100;
+            }
+
+            update() {
+                this.x += this.vx * particleSpeedMult;
+                this.y += this.vy * particleSpeedMult;
+
+                // 邊界穿梭
+                if (this.x < 0) this.x = width;
+                if (this.x > width) this.x = 0;
+                if (this.y < 0) this.y = height;
+                if (this.y > height) this.y = 0;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                // 使用 currentHue 讓所有粒子顏色同步變化
+                ctx.fillStyle = `hsla(${currentHue}, 80%, 70%, 0.8)`;
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < 120; i++) particles.push(new Particle());
+        }
+        initParticles();
+
+        function animate() {
+            // 平滑過渡顏色
+            if (Math.abs(currentHue - targetHue) > 0.5) {
+                currentHue += (targetHue - currentHue) * 0.05;
+            }
+
+            // 拖尾效果
+            ctx.fillStyle = 'rgba(8, 8, 8, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+
+            // 繪製粒子與連線
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+
+                // 簡單的連線邏輯
+                for (let j = i; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 120) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `hsla(${currentHue}, 80%, 60%, ${1 - dist/120})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+
+        // --- 2. 番茄鐘邏輯 (POMODORO) ---
+        
+        let timerInterval;
+        let isRunning = false;
+        let isWorkMode = true; // true = 專注, false = 休息
+        let timeLeft = 25 * 60; // 秒數
+        let totalTime = 25 * 60;
+
+        const timerEl = document.getElementById('timer');
+        const modeEl = document.getElementById('mode-label');
+        const toggleBtn = document.getElementById('toggle-btn');
+        const progressBar = document.getElementById('progress');
+        const glassPanel = document.getElementById('glass-panel');
+
+        function updateDisplay() {
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            timerEl.textContent = `${m}:${s}`;
+            
+            // 更新網頁標題
+            document.title = `${m}:${s} - ${isWorkMode ? 'Focus' : 'Break'}`;
+
+            // 更新進度條
+            const progress = ((totalTime - timeLeft) / totalTime) * 100;
+            progressBar.style.width = `${progress}%`;
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                clearInterval(timerInterval);
+                toggleBtn.textContent = "START";
+                isRunning = false;
+            } else {
+                timerInterval = setInterval(() => {
+                    if (timeLeft > 0) {
+                        timeLeft--;
+                        updateDisplay();
+                    } else {
+                        // 時間到
+                        clearInterval(timerInterval);
+                        isRunning = false;
+                        toggleBtn.textContent = "START";
+                        playNotification(); // 這裡可以加聲音
+                        switchMode(); // 自動切換或等待手動切換，這裡選擇直接切換介面
+                    }
+                }, 1000);
+                toggleBtn.textContent = "PAUSE";
+                isRunning = true;
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            toggleBtn.textContent = "START";
+            timeLeft = isWorkMode ? 25 * 60 : 5 * 60;
+            totalTime = timeLeft;
+            updateDisplay();
+        }
+
+        function switchMode() {
+            isWorkMode = !isWorkMode;
+            
+            // 狀態切換邏輯
+            if (isWorkMode) {
+                timeLeft = 25 * 60;
+                modeEl.textContent = "FOCUS // 專注";
+                // 視覺聯動：切換回青色
+                targetHue = 180; 
+                particleSpeedMult = 1.0;
+                progressBar.style.background = 'linear-gradient(90deg, #00f2ff, #00c3ff)';
+                glassPanel.style.borderColor = 'rgba(0, 242, 255, 0.2)';
+            } else {
+                timeLeft = 5 * 60;
+                modeEl.textContent = "CHILL // 休息";
+                // 視覺聯動：切換為粉紫色，速度變快
+                targetHue = 320; 
+                particleSpeedMult = 2.5; // 粒子加速，慶祝休息！
+                progressBar.style.background = 'linear-gradient(90deg, #ff00cc, #bd00ff)';
+                glassPanel.style.borderColor = 'rgba(255, 0, 204, 0.2)';
+            }
+            
+            totalTime = timeLeft;
+            
+            // 重置計時器狀態（但自動開始會比較順暢，這裡設為暫停讓用戶準備）
+            clearInterval(timerInterval);
+            isRunning = false;
+            toggleBtn.textContent = "START";
+            
+            updateDisplay();
+        }
+
+        function playNotification() {
+            // 簡單的瀏覽器通知音效邏輯 (可選)
+            // 由於瀏覽器限制，這裡僅做視覺提示，實際音效需要使用者互動後才能播放
+            glassPanel.style.boxShadow = `0 0 50px ${isWorkMode ? '#00f2ff' : '#ff00cc'}`;
+            setTimeout(() => {
+                glassPanel.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.5)';
+            }, 500);
+        }
+
+        // 初始化
+        updateDisplay();
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CORE CONTROL | TIME SYSTEM</title>
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-yellow: #f3f315;
+            --bg-dark: #050505;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body, html {
+            height: 100%;
+            width: 100%;
+            background-color: var(--bg-dark);
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            overflow: hidden;
+            color: white;
+        }
+
+        /* 科技感背景特效 */
+        .bg-effect {
+            position: fixed;
+            inset: 0;
+            background: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%),
+                radial-gradient(circle at 50% 50%, #1a1a1a 0%, #050505 100%);
+            background-size: 100% 4px, 100% 100%;
+            z-index: -1;
+        }
+
+        /* --- 頂部導覽列 --- */
+        #top-nav {
+            position: fixed;
+            top: -80px;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background: rgba(10, 11, 16, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid var(--neon-cyan);
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            z-index: 1000;
+            transition: top 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #top-nav.active { top: 0; }
+
+        .nav-scroll-wrapper {
+            display: flex;
+            overflow-x: auto;
+            white-space: nowrap;
+            width: 100%;
+            gap: 8px;
+            padding: 5px;
+        }
+
+        .nav-scroll-wrapper::-webkit-scrollbar { display: none; }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 6px 14px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+            text-transform: uppercase;
+        }
+
+        .nav-btn.home-style { border-color: var(--neon-pink); color: var(--neon-pink); font-weight: bold; }
+
+        /* --- 主入口介面 --- */
+        #main-entrance {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: transform 0.6s ease-in-out, opacity 0.4s;
+            padding: 20px;
+        }
+
+        #main-entrance.off-screen { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+
+        .header h1 {
+            font-size: 2rem;
+            letter-spacing: 8px;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 15px var(--neon-cyan);
+            margin-bottom: 40px;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        .module-grid {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            max-width: 450px;
+            flex-direction: column;
+        }
+
+        @media (min-width: 768px) {
+            .module-grid { flex-direction: row; max-width: none; justify-content: center; }
+            .header h1 { font-size: 3.5rem; }
+        }
+
+        .module-card {
+            width: 100%;
+            height: 90px;
+            text-decoration: none;
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            display: flex;
+            align-items: center;
+            padding: 0 25px;
+            transition: all 0.3s;
+            cursor: pointer;
+            clip-path: polygon(5% 0, 100% 0, 100% 70%, 95% 100%, 0 100%, 0 30%);
+        }
+
+        @media (min-width: 768px) {
+            .module-card { width: 220px; height: 280px; flex-direction: column; justify-content: center; padding: 20px; }
+            .icon { margin: 0 0 15px 0 !important; font-size: 4rem !important; }
+        }
+
+        .icon { font-size: 2.5rem; margin-right: 20px; }
+        .label { font-weight: bold; letter-spacing: 2px; font-size: 1rem; line-height: 1.2; }
+
+        /* 卡片顏色微調 */
+        .card-special { border-color: var(--neon-pink); }
+        .card-cyber { border-color: var(--neon-yellow); }
+
+        /* --- 工具內容顯示區 --- */
+        #content-frame {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 60px);
+            border: none;
+            z-index: 50;
+            display: none;
+            background: white;
+        }
+        #content-frame.active { display: block; }
+
+    </style>
+</head>
+<body>
+
+    <div class="bg-effect"></div>
+
+    <nav id="top-nav">
+        <div class="nav-scroll-wrapper">
+            <button class="nav-btn home-style" onclick="goHome()">Return Home</button>
+            <button class="nav-btn" onclick="loadModule('https://luxinyang-hub.github.io/specialpomodoro/')">Special</button>
+            <button class="nav-btn" onclick="loadModule('https://luxinyang-hub.github.io/pomodoro-phone/')">Phone Pomo</button>
+            <button class="nav-btn" onclick="loadModule('https://luxinyang-hub.github.io/cyberclock-phone/')">Cyber Clock</button>
+        </div>
+    </nav>
+
+    <main id="main-entrance">
+        <div class="header"><h1>System Hub</h1></div>
+        <div class="module-grid">
+            <div class="module-card card-special" onclick="loadModule('https://luxinyang-hub.github.io/specialpomodoro/')">
+                <span class="icon">🚀</span>
+                <span class="label">SUPER<br>POMODORO</span>
+            </div>
+
+            <div class="module-card" onclick="loadModule('https://luxinyang-hub.github.io/pomodoro-phone/')">
+                <span class="icon">🍅</span>
+                <span class="label">PHONE<br>POMODORO</span>
+            </div>
+
+            <div class="module-card card-cyber" onclick="loadModule('https://luxinyang-hub.github.io/cyberclock-phone/')">
+                <span class="icon">⚡</span>
+                <span class="label">CYBER<br>CLOCK</span>
+            </div>
+        </div>
+    </main>
+
+    <iframe id="content-frame" src=""></iframe>
+
+    <script>
+        const entrance = document.getElementById('main-entrance');
+        const frame = document.getElementById('content-frame');
+        const nav = document.getElementById('top-nav');
+
+        function loadModule(url) {
+            // 切換視圖
+            entrance.classList.add('off-screen');
+            setTimeout(() => {
+                frame.src = url;
+                frame.classList.add('active');
+                nav.classList.add('active');
+            }, 300);
+        }
+
+        function goHome() {
+            // 回到首頁
+            nav.classList.remove('active');
+            frame.classList.remove('active');
+            frame.src = '';
+            setTimeout(() => {
+                entrance.classList.remove('off-screen');
+            }, 300);
+        }
+    </script>
+</body>
+</html>

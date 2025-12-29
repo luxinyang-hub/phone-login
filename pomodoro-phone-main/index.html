@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZEN-POMO MOBILE</title>
+    <style>
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-red: #ff3e3e;
+            --rest-soft-blue: #a2d2ff;
+            --main-bg: #080a0f;
+            --panel-bg: rgba(16, 20, 30, 0.9);
+            --pomo-red: #d63031;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent; /* 移除手機點擊藍色陰影 */
+        }
+
+        body {
+            background-color: var(--main-bg);
+            color: white;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            min-height: 100dvh; /* 適配手機動態高度 */
+            margin: 0;
+            padding: 20px;
+            transition: all 1.2s ease;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 休息模式 */
+        body.rest-mode {
+            background: linear-gradient(135deg, #1a1b2e 0%, #16213e 100%);
+            color: var(--rest-soft-blue);
+        }
+
+        /* 倒數警告背景 */
+        body.work-warn-red { background-color: #4a0000; }
+        body.work-warn-blue { background-color: #001a4a; }
+        body.rest-warn-1 { background-color: #2d1b33; }
+        body.rest-warn-2 { background-color: #33261b; }
+
+        /* 模式切換按鈕 */
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 2rem;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid var(--neon-blue);
+            background: transparent;
+            color: var(--neon-blue);
+            cursor: pointer;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            transition: 0.3s;
+            user-select: none;
+        }
+
+        .mode-btn.active {
+            background: var(--neon-blue);
+            color: black;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        body.rest-mode .mode-btn {
+            border-color: var(--rest-soft-blue);
+            color: var(--rest-soft-blue);
+        }
+
+        body.rest-mode .mode-btn.active {
+            background: var(--rest-soft-blue);
+            color: #1a1b2e;
+            box-shadow: 0 0 15px var(--rest-soft-blue);
+        }
+
+        /* 番茄主體 - 響應式大小 */
+        .pomo-core {
+            position: relative;
+            width: 65vw;
+            height: 60vw;
+            max-width: 260px;
+            max-height: 230px;
+            background: radial-gradient(circle at 35% 35%, var(--pomo-red), #5e0b0b);
+            border-radius: 110px 110px 130px 130px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 30px rgba(255, 62, 62, 0.2);
+            transition: 1s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-bottom: 2.5rem;
+        }
+
+        body.rest-mode .pomo-core {
+            background: radial-gradient(circle at 35% 35%, #415a77, #1b263b);
+            box-shadow: 0 0 40px rgba(162, 210, 255, 0.3);
+            animation: breath 4s infinite ease-in-out;
+        }
+
+        @keyframes breath {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.03); opacity: 1; }
+        }
+
+        #timer-display {
+            font-size: clamp(3.5rem, 15vw, 4.5rem); /* 字體隨螢幕縮放 */
+            font-weight: 800;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            color: white;
+            user-select: none;
+        }
+
+        /* 控制面板 */
+        .control-deck {
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 340px;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .adjust-group {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+
+        .adjust-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .adjust-unit label {
+            font-size: 0.75rem;
+            color: var(--neon-blue);
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        body.rest-mode .adjust-unit label { color: var(--rest-soft-blue); }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            background: rgba(0,0,0,0.4);
+            border-radius: 12px;
+            padding: 5px;
+        }
+
+        .btn-step {
+            background: transparent;
+            border: none;
+            color: var(--neon-blue);
+            width: 44px; /* 增加觸控面積 */
+            height: 44px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        body.rest-mode .btn-step { color: var(--rest-soft-blue); }
+
+        input {
+            background: transparent;
+            border: none;
+            color: white;
+            width: 40px;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            outline: none;
+            -moz-appearance: textfield;
+        }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+        .action-row { display: flex; gap: 10px; }
+
+        .main-btn {
+            flex: 2;
+            padding: 16px;
+            background: transparent;
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: 0.2s;
+        }
+
+        .main-btn:active {
+            transform: scale(0.95);
+            background: var(--neon-blue);
+            color: black;
+        }
+
+        .abort-btn {
+            flex: 1;
+            border-color: var(--neon-red);
+            color: var(--neon-red);
+        }
+
+        .abort-btn:active {
+            background: var(--neon-red);
+            color: white;
+        }
+
+        body.rest-mode .main-btn { border-color: var(--rest-soft-blue); color: var(--rest-soft-blue); }
+        body.rest-mode .main-btn:active { background: var(--rest-soft-blue); color: #1a1b2e; }
+
+    </style>
+</head>
+<body>
+
+    <div class="mode-selector">
+        <button id="work-btn" class="mode-btn active" onclick="setMode('work')">FOCUS</button>
+        <button id="rest-btn" class="mode-btn" onclick="setMode('rest')">RELAX</button>
+    </div>
+
+    <div class="pomo-core">
+        <div id="timer-display">25:00</div>
+    </div>
+
+    <div class="control-deck">
+        <div class="adjust-group">
+            <div class="adjust-unit">
+                <label>Min</label>
+                <div class="stepper">
+                    <button class="btn-step" onclick="changeVal('min', -1)">-</button>
+                    <input type="number" id="min-input" value="25" readonly>
+                    <button class="btn-step" onclick="changeVal('min', 1)">+</button>
+                </div>
+            </div>
+            <div class="adjust-unit">
+                <label>Sec</label>
+                <div class="stepper">
+                    <button class="btn-step" onclick="changeVal('sec', -1)">-</button>
+                    <input type="number" id="sec-input" value="0" readonly>
+                    <button class="btn-step" onclick="changeVal('sec', 1)">+</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button class="main-btn" id="start-btn" onclick="toggleTimer()">Execute</button>
+            <button class="main-btn abort-btn" onclick="resetSystem()">Abort</button>
+        </div>
+    </div>
+
+    <script>
+        let totalSecs = 1500;
+        let timerId = null;
+        let isRunning = false;
+        let currentMode = 'work';
+
+        const display = document.getElementById('timer-display');
+        const minIn = document.getElementById('min-input');
+        const secIn = document.getElementById('sec-input');
+        const startBtn = document.getElementById('start-btn');
+        const body = document.body;
+
+        function setMode(mode) {
+            if (isRunning) return;
+            currentMode = mode;
+            if (mode === 'work') {
+                body.classList.remove('rest-mode');
+                document.getElementById('work-btn').classList.add('active');
+                document.getElementById('rest-btn').classList.remove('active');
+                minIn.value = 25;
+                secIn.value = 0;
+            } else {
+                body.classList.add('rest-mode');
+                document.getElementById('rest-btn').classList.add('active');
+                document.getElementById('work-btn').classList.remove('active');
+                minIn.value = 5;
+                secIn.value = 0;
+            }
+            syncTime();
+        }
+
+        function updateUI(s) {
+            const m = Math.floor(s / 60);
+            const sec = s % 60;
+            display.textContent = `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+            
+            body.classList.remove('work-warn-red', 'work-warn-blue', 'rest-warn-1', 'rest-warn-2');
+            if (s <= 5 && s > 0) {
+                if (currentMode === 'work') {
+                    body.classList.add(s % 2 !== 0 ? 'work-warn-red' : 'work-warn-blue');
+                } else {
+                    body.classList.add(s % 2 !== 0 ? 'rest-warn-1' : 'rest-warn-2');
+                }
+            }
+        }
+
+        function changeVal(type, delta) {
+            if (isRunning) return;
+            if (type === 'min') {
+                let v = parseInt(minIn.value) + delta;
+                minIn.value = Math.max(0, Math.min(99, v));
+            } else {
+                let v = parseInt(secIn.value) + delta;
+                if (v > 59) v = 0;
+                else if (v < 0) v = 59;
+                secIn.value = v;
+            }
+            syncTime();
+        }
+
+        function syncTime() {
+            totalSecs = (parseInt(minIn.value) || 0) * 60 + (parseInt(secIn.value) || 0);
+            updateUI(totalSecs);
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                clearInterval(timerId);
+                isRunning = false;
+                startBtn.textContent = 'Resume';
+            } else {
+                if (totalSecs <= 0) syncTime();
+                if (totalSecs <= 0) return;
+                isRunning = true;
+                startBtn.textContent = 'Pause';
+                timerId = setInterval(() => {
+                    totalSecs--;
+                    updateUI(totalSecs);
+                    if (totalSecs <= 0) {
+                        clearInterval(timerId);
+                        timerId = null;
+                        isRunning = false;
+                        startBtn.textContent = 'Execute';
+                        // 使用 setTimeout 讓 UI 先更新再彈出視窗
+                        setTimeout(() => {
+                            alert(currentMode === 'work' ? "Focus complete! Time to unwind." : "Rest over! Back to mission.");
+                            resetSystem();
+                        }, 100);
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetSystem() {
+            clearInterval(timerId);
+            timerId = null;
+            isRunning = false;
+            startBtn.textContent = 'Execute';
+            syncTime();
+            body.classList.remove('work-warn-red', 'work-warn-blue', 'rest-warn-1', 'rest-warn-2');
+        }
+
+        syncTime();
+    </script>
+</body>
+</html>
